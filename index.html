@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>UAS Algoritma Terminal</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #0d1117; color: #c9d1d9;
+    font-family: "Courier New", Consolas, monospace; font-size: 14px; }
+  body { display: flex; flex-direction: column; }
+  #bar { background: #161b22; padding: 8px 12px; color: #58a6ff; font-weight: bold;
+    border-bottom: 1px solid #30363d; font-size: 13px; }
+  #out { flex: 1; overflow-y: auto; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+  #out div { min-height: 1.2em; line-height: 1.35; }
+  .prompt { color: #7ee787; }
+  #f { display: flex; gap: 6px; padding: 8px; background: #161b22; border-top: 1px solid #30363d; }
+  #in { flex: 1; background: #0d1117; color: #fff; border: 1px solid #30363d; border-radius: 6px;
+    padding: 10px; font-family: inherit; font-size: 16px; min-width: 0; }
+  #f button { background: #238636; color: #fff; border: 0; border-radius: 6px; padding: 0 16px;
+    font-family: inherit; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="bar">UAS ALGORITMA DASAR - Terminal App</div>
+<div id="out"></div>
+<form id="f" autocomplete="off">
+  <input id="in" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ketik lalu tekan OK / Enter">
+  <button type="submit">OK</button>
+</form>
+
+<script>
+const out = document.getElementById('out');
+const inp = document.getElementById('in');
+const form = document.getElementById('f');
+let pending = null;
+
+function print(t) {
+  const d = document.createElement('div');
+  d.textContent = (t === undefined ? '' : t);
+  out.appendChild(d);
+  out.scrollTop = out.scrollHeight;
+  return d;
+}
+function ask(msg) {
+  return new Promise(res => {
+    const d = print(msg);
+    d.className = 'prompt';
+    pending = { res, d, msg };
+    inp.focus();
+  });
+}
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!pending) return;
+  const { res, d, msg } = pending;
+  pending = null;
+  const v = inp.value;
+  inp.value = '';
+  d.textContent = msg + v;
+  res(v);
+});
+
+/* ---------- Util umum ---------- */
+async function bacaInt(msg, min, max) {
+  while (true) {
+    const t = (await ask(msg)).trim();
+    if (!/^-?\d+$/.test(t)) { print('  [!] Input harus berupa bilangan bulat. Coba lagi.'); continue; }
+    const n = parseInt(t, 10);
+    if (n < min || (max !== undefined && n > max)) {
+      print(max === undefined ? `  [!] Nilai minimal ${min}.` : `  [!] Nilai harus antara ${min} dan ${max}. Coba lagi.`);
+      continue;
+    }
+    return n;
+  }
+}
+async function bacaAngka(msg) {
+  while (true) {
+    const t = (await ask(msg)).trim().replace(',', '.');
+    if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) { print('  [!] Input bukan angka yang valid. Coba lagi.'); continue; }
+    return Number(t);
+  }
+}
+const fmt = x => Number.isInteger(x) ? String(x) : x.toFixed(2);
+const rp = n => 'Rp' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const padR = (s, n) => String(s).padEnd(n);
+const padL = (s, n) => String(s).padStart(n);
+
+/* ---------- SOAL 1: Analisis Matriks / Array ---------- */
+const MAKS = 5;
+
+async function inputMatriks() {
+  const baris = await bacaInt(`Masukkan jumlah baris (1-${MAKS}): `, 1, MAKS);
+  const kolom = await bacaInt(`Masukkan jumlah kolom (1-${MAKS}): `, 1, MAKS);
+  const m = [];
+  for (let i = 0; i < baris; i++) {
+    const r = [];
+    for (let j = 0; j < kolom; j++) r.push(await bacaAngka(`Input elemen [${i}][${j}]: `));
+    m.push(r);
+  }
+  return m;
+}
+
+function analisis(m) {
+  let total = 0, jumlah = 0;
+  let maks = m[0][0], min = m[0][0], pm = [0, 0], pn = [0, 0];
+  const tb = new Array(m.length).fill(0);
+  const tk = new Array(m[0].length).fill(0);
+  for (let i = 0; i < m.length; i++) {
+    for (let j = 0; j < m[i].length; j++) {
+      const v = m[i][j];
+      total += v; jumlah++; tb[i] += v; tk[j] += v;
+      if (v > maks) { maks = v; pm = [i, j]; }
+      if (v < min) { min = v; pn = [i, j]; }
+    }
+  }
+  return { total, rata: total / jumlah, maks, pm, min, pn, tb, tk };
+}
+
+function tampilHasil(m) {
+  const a = analisis(m);
+  print('');
+  print('Matriks yang dimasukkan:');
+  for (const r of m) print('  ' + r.map(v => padL(fmt(v), 8)).join('  '));
+  print('');
+  print('--- HASIL ANALISIS ---');
+  print(`Total = ${fmt(a.total)} | Rata-rata = ${a.rata.toFixed(2)} | Nilai Maksimum = ${fmt(a.maks)}`);
+  print(`Nilai Maksimum ${fmt(a.maks)} ada di [${a.pm[0]}][${a.pm[1]}]`);
+  print(`Nilai Minimum  ${fmt(a.min)} ada di [${a.pn[0]}][${a.pn[1]}]`);
+  print('Total per baris : ' + a.tb.map((v, i) => `B${i}=${fmt(v)}`).join(', '));
+  print('Total per kolom : ' + a.tk.map((v, j) => `K${j}=${fmt(v)}`).join(', '));
+}
+
+async function soal1() {
+  print('');
+  print('=== APLIKASI ANALISIS NILAI MATRIK / ARRAY (CLI) ===');
+  let m = null;
+  while (true) {
+    print('');
+    print('MENU');
+    print('1. Input matriks / array baru');
+    print('2. Tampilkan hasil analisis');
+    print('3. Kembali ke menu utama');
+    const p = (await ask('Pilih menu [1-3]: ')).trim();
+    if (p === '1') { m = await inputMatriks(); tampilHasil(m); }
+    else if (p === '2') {
+      if (m === null) print('  [!] Belum ada data. Pilih menu 1 terlebih dahulu.');
+      else tampilHasil(m);
+    }
+    else if (p === '3') return;
+    else print('  [!] Menu tidak valid. Pilih 1, 2, atau 3.');
+  }
+}
+
+/* ---------- SOAL 2: Sistem Kasir Sederhana ---------- */
+async function soal2() {
+  const nama = [], harga = [], qty = [];
+  const hitungTotal = () => {
+    let t = 0;
+    for (let i = 0; i < nama.length; i++) t += harga[i] * qty[i];
+    return t;
+  };
+
+  async function tambah() {
+    const n = (await ask('Nama barang : ')).trim();
+    if (n === '') { print('  [!] Nama barang tidak boleh kosong.'); return; }
+    const h = await bacaInt('Harga satuan (Rp): ', 1);
+    const q = await bacaInt('Jumlah (Qty)    : ', 1);
+    for (let i = 0; i < nama.length; i++) {
+      if (nama[i].toLowerCase() === n.toLowerCase() && harga[i] === h) {
+        qty[i] += q;
+        print(`  [OK] Qty '${nama[i]}' ditambah. Sekarang ${qty[i]}.`);
+        return;
+      }
+    }
+    nama.push(n); harga.push(h); qty.push(q);
+    print(`  [OK] '${n}' ditambahkan ke daftar belanja.`);
+  }
+
+  function tampilDaftar() {
+    if (nama.length === 0) { print('  [!] Daftar belanja masih kosong.'); return; }
+    print('');
+    print(`${padR('No', 3)}| ${padR('Item', 14)}| ${padR('Qty', 4)}| ${padR('Harga', 10)}| Subtotal`);
+    print('-'.repeat(50));
+    for (let i = 0; i < nama.length; i++) {
+      print(`${padR(i + 1, 3)}| ${padR(nama[i].slice(0, 13), 14)}| ${padR(qty[i], 4)}| ${padR(rp(harga[i]), 10)}| ${rp(harga[i] * qty[i])}`);
+    }
+    print('-'.repeat(50));
+    print(`Total Bayar: ${rp(hitungTotal())}`);
+  }
+
+  async function bayar() {
+    if (nama.length === 0) { print('  [!] Tidak ada barang. Tambah item dulu (menu 1).'); return; }
+    tampilDaftar();
+    const total = hitungTotal();
+    let uang;
+    while (true) {
+      print('');
+      uang = await bacaInt('Uang dibayar (Rp): ', 0);
+      if (uang < total) print(`  [!] Uang kurang ${rp(total - uang)}. Masukkan ulang.`);
+      else break;
+    }
+    const L = 36;
+    const baris = (a, b) => a + padL(b, L - a.length);
+    print('');
+    print('='.repeat(L));
+    print('       STRUK PEMBAYARAN');
+    print('='.repeat(L));
+    for (let i = 0; i < nama.length; i++) {
+      print(nama[i]);
+      print(baris(`  ${qty[i]} x ${rp(harga[i])}`, rp(harga[i] * qty[i])));
+    }
+    print('-'.repeat(L));
+    print(baris('TOTAL', rp(total)));
+    print(baris('BAYAR', rp(uang)));
+    print(baris('KEMBALI', rp(uang - total)));
+    print('='.repeat(L));
+    print('  Terima kasih sudah berbelanja!');
+    print('='.repeat(L));
+    nama.length = 0; harga.length = 0; qty.length = 0;
+  }
+
+  while (true) {
+    print('');
+    print('=== SISTEM KASIR SEDERHANA (TERMINAL) ===');
+    print('1. Tambah Item (Nama, Harga, Qty)');
+    print('2. Tampilkan Daftar Belanja & Total');
+    print('3. Proses Pembayaran & Cetak Struk');
+    print('4. Keluar');
+    const p = (await ask('Pilih menu [1-4]: ')).trim();
+    if (p === '1') await tambah();
+    else if (p === '2') tampilDaftar();
+    else if (p === '3') await bayar();
+    else if (p === '4') {
+      if (nama.length > 0) {
+        const y = (await ask('Masih ada belanjaan belum dibayar. Keluar? (y/n): ')).trim().toLowerCase();
+        if (y !== 'y') continue;
+      }
+      return;
+    }
+    else print('  [!] Menu tidak valid. Pilih 1-4.');
+  }
+}
+
+/* ---------- MENU UTAMA ---------- */
+async function main() {
+  while (true) {
+    print('');
+    print('############################################');
+    print('#   UAS ALGORITMA DASAR - UNIVERSITAS      #');
+    print('#   PAMULANG - Teknik Informatika          #');
+    print('############################################');
+    print('1. Aplikasi Analisis Nilai Matriks / Array');
+    print('2. Sistem Kasir Sederhana');
+    print('3. Keluar');
+    const p = (await ask('Pilih program [1-3]: ')).trim();
+    if (p === '1') await soal1();
+    else if (p === '2') await soal2();
+    else if (p === '3') {
+      print('Terima kasih. Program selesai.');
+      await ask('Tekan Enter untuk memulai lagi...');
+    }
+    else print('  [!] Pilihan tidak valid. Pilih 1, 2, atau 3.');
+  }
+}
+main();
+</script>
+</body>
+</html>
